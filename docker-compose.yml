@@ -1,0 +1,15 @@
+services:
+  postgis:
+    image: postgis/postgis:16-3.4
+    container_name: ofnir-postgis
+    environment:
+      POSTGRES_USER: ofnir
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ofnir
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    mem_limit: 1g
+volumes:
+  pgdata:
