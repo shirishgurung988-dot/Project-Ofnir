@@ -1,8 +1,40 @@
-.venv/
+# Local environment files and secrets
 .env
+.env.*
+!.env.example
+
+# Python virtual environments and bytecode
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Test, lint, and type-check caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+
+# Local datasets, fetched articles, logs, and generated outputs
 data/
 logs/
-__pycache__/
-*.pyc
+*.log
+
+# Notebook and editor state
 .ipynb_checkpoints/
 .vscode/
+.idea/
+
+# Local Codex project context and instructions (keep out of Git)
+PROJECT_CONTEXT.md
+AGENTS.md
+
+# Build artifacts
+build/
+dist/
+*.egg-info/
+
+# Operating system files
+.DS_Store
+Thumbs.db
