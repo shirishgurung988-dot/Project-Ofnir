@@ -1,23 +1,16 @@
 import json, time
 import torch
-from transformers import pipeline
+from ner_utils import load, entities
 
 arts = [json.loads(l)["text"][:1500] for l in open("data/raw/articles.jsonl", encoding="utf-8")][:100]
 print("Articles:", len(arts))
-
-MODELS = {
-    "biobert (DISEASE)": "alvaroalon2/biobert_diseases_ner",
-    "pubmedbert (DISEASE)": "pruas/BENT-PubMedBERT-NER-Disease",
-    "dslim (LOC)": "dslim/bert-base-NER",
-}
 devices = [0, -1] if torch.cuda.is_available() else [-1]
 results = {}
 
-for name, model_id in MODELS.items():
+for name in ("biobert", "pubmedbert", "dslim"):
     for dev in devices:
         label = "GPU" if dev == 0 else "CPU"
-        ner = pipeline("token-classification", model=model_id,
-                       aggregation_strategy="simple", device=dev, batch_size=16)
+        ner, wanted = load(name, device=dev)
         ner(arts[:4])  # warm-up
         if dev == 0:
             torch.cuda.synchronize()
@@ -26,16 +19,13 @@ for name, model_id in MODELS.items():
         if dev == 0:
             torch.cuda.synchronize()
         dt = time.time() - t
-        ents = sum(len(o) for o in out)
+        n_ent = sum(1 for doc in out for e in doc if e["entity_group"] == wanted and e["score"] >= 0.5)
         results[(name, label)] = dt
-        print(f"{name:22s} {label}  {dt:6.1f}s  {len(arts)/dt:5.1f} articles/s  {ents} entities")
+        print(f"{name:11s} {label}  {dt:6.1f}s  {len(arts)/dt:5.1f} articles/s  {n_ent} {wanted} entities")
         del ner
         torch.cuda.empty_cache()
 
 for label in ("GPU", "CPU"):
-    try:
-        two_pass = results[("biobert (DISEASE)", label)] + results[("dslim (LOC)", label)]
-        rate = len(arts) / two_pass
-        print(f"\nTwo-pass (BioBERT + dslim) on {label}: {rate:.1f} articles/s = {rate*3600:,.0f}/hour (target 10,000/hour)")
-    except KeyError:
-        pass
+    two = results[("biobert", label)] + results[("dslim", label)]
+    rate = len(arts) / two
+    print(f"\nTwo-pass (BioBERT + dslim) {label}: {rate:.1f} articles/s = {rate*3600:,.0f}/hour (target 10,000)")

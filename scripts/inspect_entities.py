@@ -1,16 +1,18 @@
 import json
-import torch
-from transformers import pipeline
+from ner_utils import load, entities
 
-arts = [json.loads(l) for l in open("data/raw/articles.jsonl", encoding="utf-8")][:5]
-dev = 0 if torch.cuda.is_available() else -1
-mk = lambda m: pipeline("token-classification", model=m, aggregation_strategy="simple", device=dev)
-bio, pub, loc = mk("alvaroalon2/biobert_diseases_ner"), mk("pruas/BENT-PubMedBERT-NER-Disease"), mk("dslim/bert-base-NER")
+test = ("An outbreak of cholera has been reported in Kathmandu, and doctors are also "
+        "treating patients with breast cancer and dengue fever. Police arrested a man for homicide.")
+models = {n: load(n) for n in ("biobert", "pubmedbert", "dslim")}
 
+print("SANITY TEST")
+for n, (ner, w) in models.items():
+    print(f"  {n:10s}", entities(ner, w, test))
+
+arts = [json.loads(l) for l in open("data/raw/articles.jsonl", encoding="utf-8")][:10]
 for a in arts:
     t = a["text"][:1500]
     print("\n" + "=" * 70)
     print(a["publisher"], "|", a["url"])
-    print("BioBERT   :", sorted({e["word"] for e in bio(t) if e["score"] > 0.5}))
-    print("PubMedBERT:", sorted({e["word"] for e in pub(t) if e["score"] > 0.5}))
-    print("LOC       :", sorted({e["word"] for e in loc(t) if e["entity_group"] == "LOC" and e["score"] > 0.5}))
+    for n, (ner, w) in models.items():
+        print(f"  {n:10s}", sorted(set(entities(ner, w, t))))
